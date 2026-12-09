@@ -21,12 +21,27 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Build the executable JAR
-        run: mvn --batch-mode --no-transfer-progress clean package
+        run: |
+          mvn --batch-mode --no-transfer-progress clean package | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          @('### Build the executable JAR', '', '```text', '> mvn clean package') >> $env:GITHUB_STEP_SUMMARY
+          Select-String -Path build.log -Pattern 'Compiling 1 source|Including commons-codec|Building jar:|BUILD SUCCESS' |
+            ForEach-Object { $_.Line } >> $env:GITHUB_STEP_SUMMARY
+          @('```', '') >> $env:GITHUB_STEP_SUMMARY
       - name: Run the Java application
-        run: java -jar target/text-checksum-1.0.jar
+        run: |
+          java -jar target/text-checksum-1.0.jar | Tee-Object -FilePath run.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          @('### Run the Java application', '', '```text', '> java -jar target/text-checksum-1.0.jar') >> $env:GITHUB_STEP_SUMMARY
+          Get-Content -Encoding utf8 run.log >> $env:GITHUB_STEP_SUMMARY
+          @('```', '') >> $env:GITHUB_STEP_SUMMARY
       - name: Inspect the checksum method
         run: |
           javap -c -classpath target/classes ua.edu.duikt.Main |
             Select-String 'static java.lang.String checksum' -Context 0,8 |
-            ForEach-Object { $_.Line; $_.Context.PostContext }
+            ForEach-Object { $_.Line; $_.Context.PostContext } |
+            Tee-Object -FilePath bytecode.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          @('### Inspect the checksum method', '', '```text', '> javap -c -classpath target/classes ua.edu.duikt.Main') >> $env:GITHUB_STEP_SUMMARY
+          Get-Content -Encoding utf8 bytecode.log >> $env:GITHUB_STEP_SUMMARY
+          @('```', '') >> $env:GITHUB_STEP_SUMMARY
