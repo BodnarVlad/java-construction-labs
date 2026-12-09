@@ -1,0 +1,32 @@
+name: Java Practical 1
+on:
+  push:
+    branches: [codex/pr-01-verification]
+    paths: ['.github/workflows/pr-01-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Maven and bytecode on Java 21
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: pr-01
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the executable JAR
+        run: mvn --batch-mode --no-transfer-progress clean package
+      - name: Run the Java application
+        run: java -jar target/text-checksum-1.0.jar
+      - name: Inspect the checksum method
+        run: |
+          javap -c -classpath target/classes ua.edu.duikt.Main |
+            Select-String 'static java.lang.String checksum' -Context 0,8 |
+            ForEach-Object { $_.Line; $_.Context.PostContext }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
